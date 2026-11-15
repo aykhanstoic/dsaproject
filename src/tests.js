@@ -2,7 +2,7 @@ var tests = [
 
     {
         name: "Constructor: homepage becomes the only and current page",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home.com");
             return h.size === 1 &&
                 h.current_page().url === "home.com" &&
@@ -12,7 +12,7 @@ var tests = [
 
     {
         name: "visit: adds a page at the end and it becomes current",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home.com");
             var result = h.visit("a.com");
             return result === "a.com" &&
@@ -23,13 +23,13 @@ var tests = [
 
     {
         name: "visit: branching from the middle removes forward history",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
             h.visit("c");
-            h.back(2);                 // now on "a"
-            h.visit("new");            // b and c must disappear
+            h.back(2); // now on "a"
+            h.visit("new"); // b and c must disappear
             return h.size === 3 &&
                 h.display_history() === "0 home\n1 a\n2 new [<]" &&
                 h.forward(5) === "new";
@@ -38,7 +38,7 @@ var tests = [
 
     {
         name: "back: moves back the given number of steps",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
@@ -50,7 +50,7 @@ var tests = [
 
     {
         name: "back: 100 steps on a history of 2 pages stops at the oldest page",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             return h.back(100) === "home";
@@ -59,7 +59,7 @@ var tests = [
 
     {
         name: "forward: more steps than available stops at the newest page",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
@@ -70,7 +70,7 @@ var tests = [
 
     {
         name: "current_page: does not change the state",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
@@ -85,7 +85,7 @@ var tests = [
 
     {
         name: "display_history: marker [<] is on the current page",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
@@ -96,8 +96,8 @@ var tests = [
 
     {
         name: "capacity: oldest pages are pruned when the limit is exceeded",
-        run: function () {
-            var h = new BrowserHistory("home", 3);   // capacity 3
+        run: function() {
+            var h = new BrowserHistory("home", 3); // capacity 3
             h.visit("a");
             h.visit("b");
             h.visit("c");
@@ -110,7 +110,7 @@ var tests = [
 
     {
         name: "delete_history: removes everything and is safe to use afterwards",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
@@ -127,7 +127,7 @@ var tests = [
 
     {
         name: "deleteUrl: deletes a page from the middle",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
@@ -141,11 +141,11 @@ var tests = [
 
     {
         name: "deleteUrl: deleting the current page moves the cursor to the previous page",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
-            h.back(1);                 // current = a
+            h.back(1); // current = a
             h.deleteUrl("a");
             return h.current_page().url === "home" &&
                 h.display_history() === "0 home [<]\n1 b";
@@ -154,7 +154,7 @@ var tests = [
 
     {
         name: "restore: puts the deleted page back in the same position",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
@@ -169,14 +169,14 @@ var tests = [
 
     {
         name: "restore: pages come back in reverse order of deletion (stack)",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
             h.visit("c");
             h.deleteUrl("a");
             h.deleteUrl("c");
-            var first = h.restore();   // last deleted comes back first
+            var first = h.restore(); // last deleted comes back first
             var second = h.restore();
             return first === "c" &&
                 second === "a" &&
@@ -186,13 +186,13 @@ var tests = [
 
     {
         name: "export: exported text can be read back by the importer",
-        run: function () {
+        run: function() {
             var h = new BrowserHistory("home");
             h.visit("a");
             h.visit("b");
             h.visit("c");
-            h.back(2);                 // current = a
-            var text = h.toText();     // "CURRENT_INDEX=1\nhome\na\nb\nc"
+            h.back(2); // current = a
+            var text = h.toText(); // "CURRENT_INDEX=1\nhome\na\nb\nc"
             var parsed = parseHistoryText(text);
             return parsed.urls.join(",") === "home,a,b,c" &&
                 parsed.currentIndex === 1;
@@ -201,12 +201,12 @@ var tests = [
 
     {
         name: "import: an empty file throws an error",
-        run: function () {
+        run: function() {
             try {
                 parseHistoryText("");
-                return false;          // no error = FAIL
+                return false; // no error = FAIL
             } catch (e) {
-                return true;           // error = PASS
+                return true; // error = PASS
             }
         }
     }
@@ -215,30 +215,32 @@ var tests = [
 
 // Runs every test and shows the results (you do not need to edit this)
 
-var passedCount = 0;
-var box = document.createElement("div");
-box.style.cssText = "margin-top:30px;padding:10px;border-top:3px solid #333;font-family:monospace;";
+function runTests() {
+    var passedCount = 0;
+    var box = document.createElement("div");
+    box.style.cssText = "margin-top:30px;padding:10px;border-top:3px solid #333;font-family:monospace;";
 
-var title = document.createElement("h3");
-box.appendChild(title);
+    var title = document.createElement("h3");
+    box.appendChild(title);
 
-for (var i = 0; i < tests.length; i++) {
-    var ok;
-    try {
-        ok = tests[i].run();
-    } catch (e) {
-        ok = false;                    // a crash also counts as FAIL
+    for (var i = 0; i < tests.length; i++) {
+        var ok;
+        try {
+            ok = tests[i].run();
+        } catch (e) {
+            ok = false; // a crash also counts as FAIL
+        }
+        if (ok) passedCount++;
+
+        var line = document.createElement("div");
+        line.textContent = (ok ? "PASS  " : "FAIL  ") + tests[i].name;
+        line.style.color = ok ? "green" : "red";
+        box.appendChild(line);
+        console.log((ok ? "PASS  " : "FAIL  ") + tests[i].name);
     }
-    if (ok) passedCount++;
 
-    var line = document.createElement("div");
-    line.textContent = (ok ? "PASS  " : "FAIL  ") + tests[i].name;
-    line.style.color = ok ? "green" : "red";
-    box.appendChild(line);
-    console.log((ok ? "PASS  " : "FAIL  ") + tests[i].name);
+    title.textContent = "Test Results: " + passedCount + " passed, " +
+        (tests.length - passedCount) + " failed (" + tests.length + " total)";
+    title.style.color = passedCount === tests.length ? "green" : "red";
+    document.body.appendChild(box);
 }
-
-title.textContent = "Test Results: " + passedCount + " passed, " +
-    (tests.length - passedCount) + " failed (" + tests.length + " total)";
-title.style.color = passedCount === tests.length ? "green" : "red";
-document.body.appendChild(box);
