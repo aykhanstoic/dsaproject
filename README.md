@@ -5,6 +5,10 @@ Group project (Version 1)
 
 This is our campus dispatch simulator. You type commands, and it sends service vehicles to deliveries and emergencies. We built the data structures ourselves and use Dijkstra's algorithm to find the shortest routes. Same input always gives the same output.
 
+Why no 3D campus map?
+
+We thought about showing the campus with Gaussian Splatting. But then our vehicle would arrive at building D, and building D would be 200,000 fuzzy blobs that only look like a building from one angle. So we stuck with letters.
+
 ---
 
 ## Who did what
@@ -245,6 +249,12 @@ We kept `PackageTree.js` because FR-2.1 asks for a plain BST. The AVL tree is th
 - You can't delete a package while a waiting or assigned request is using it.
 - The map doesn't change after setup (we didn't do the road closures bonus).
 - Output is always the same for the same input, and log numbers go up by exactly 1.
+
+---
+
+## Why no 3D campus map?
+
+We thought about showing the campus with Gaussian Splatting. But then our vehicle would arrive at building D, and building D would be 200,000 fuzzy blobs that only look like a building from one angle. So we stuck with letters.
 
 ---
 
