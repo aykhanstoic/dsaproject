@@ -1,38 +1,10 @@
 'use strict';
 /*
- * =============================================================================
- *  Graph.js  --  Part A: campus map + routing            (FR-4.1, 17 marks)
- * =============================================================================
+ * Side note: Here there's data and functions that modify the data, so classes don't have their own methods but are passed to methods
  *
- *  WHAT THIS FILE OWNS
- *    - A custom adjacency list for the campus road map
- *    - Dijkstra's shortest-route algorithm (path AND total cost)
- *    - Map loading from text / from a file
- *    - Rejection of negative weights, reporting of unreachable destinations
- *
- *  STYLE
- *    Classes only HOLD data (they are structs: a constructor and nothing else).
- *    All behaviour lives in plain functions that take the struct as their
- *    first argument:
- *
- *        graphAddRoad(campusMap, 'A', 'B', 2);
- *        graphShortestRoute(campusMap, 'A', 'D');
- *
- *  HOW THE FILE IS ORGANISED (top to bottom)
- *    1. Result helpers      - GraphErrorCode enum, Result struct, success/failure
- *    2. MinHeap             - helper struct + functions, only used by Dijkstra
- *    3. Graph structs       - EdgeNode, Vertex, CampusGraph
- *    4. Graph functions     - build the map, inspect it
- *    5. Dijkstra            - graphShortestRoute, graphFormatRoute
- *    6. Map loading         - from text, from a file
- *    7. Globals             - what the rest of the team can call
- *    8. Standalone runner   - `node src/Graph.js <mapFile> <from> <to>`
- *
- *  HOW TEAMMATES USE IT
- *    Load the file once:  require('./Graph.js');
- *    After that these exist globally:
- *
- *      campusMap                              THE shared campus map (a CampusGraph)
+ * 
+ * Global functions:
+ *      campusMap                              the shared campus map (a CampusGraph)
  *
  *      graphAddVertex(graph, id)              add a building / intersection
  *      graphAddRoad(graph, a, b, time)        add a two-way road
@@ -46,39 +18,24 @@
  *      graphDescribe(graph)                   whole map as printable text
  *      graphReset(graph)                      wipe the map (used by tests)
  *
- *      CampusGraph                            the struct, for `new CampusGraph()`
- *                                             if a separate map is ever needed
- *      Result                                 the struct every fallible call returns
+ *      CampusGraph                            the struct of the campus graph
+ *      Result                                 the struct for error/result handling (rust ish like)
  *      GraphErrorCode                         enum of error codes (see below)
  *
  *    Pass `campusMap` as the graph everywhere so the whole system shares one
  *    map. Everything not in this list is internal to this file.
  *
- *  RETURN CONVENTION  (nothing in this file throws on bad input)
  *    Functions that can fail return a Result:
- *      Success:  ok true,  data = the payload,  errorCode / errorString null
- *      Failure:  ok false, data null, errorCode = a GraphErrorCode,
- *                errorString = readable message
+ *      Success:  ok = true,  data = the data that will be used, errorCode / errorString = null
+ *      Failure:  ok = false, data = null, errorCode = a GraphErrorCode (enum), errorString = error message
  *
+ *        
+ *        The rule is like this, its like a bastardized version of rust enums 
  *        const r = graphShortestRoute(campusMap, 'A', 'D');
  *        if (r.ok) use(r.data.path, r.data.cost);
  *        else if (r.errorCode === GraphErrorCode.UNREACHABLE) ...
  *
- *    `errorString` is ready to print or to put in the audit log.
- *    `errorCode` is for program logic. The GraphErrorCode enum holds:
- *      INVALID_ID        id is not a non-empty string without spaces
- *      DUPLICATE_VERTEX  vertex id already exists
- *      UNKNOWN_VERTEX    vertex id does not exist
- *      DUPLICATE_ROAD    a road between these two vertices already exists
- *      SELF_LOOP         road from a vertex to itself
- *      INVALID_WEIGHT    travel time is not an integer
- *      NEGATIVE_WEIGHT   travel time is below zero
- *      UNREACHABLE       both vertices exist but no route connects them
- *      MALFORMED_LINE    (map loading) wrong number of fields on a line
- *      INVALID_INPUT     (map loading) the text itself is not a string
- *      FILE_ERROR        (map loading) file missing / unreadable
- *
- *  DOCUMENTED RULES (the spec asks us to document these)
+ *  Documented rules:
  *    - Vertex ids are case-sensitive strings with no whitespace ("A", "Lib2").
  *    - Roads are two-way (undirected): A-B also means B-A, same travel time.
  *    - Travel time must be an integer >= 0. Zero is allowed.
@@ -86,21 +43,16 @@
  *      be written as roads only. graphAddVertex is for isolated vertices.
  *    - A second road between the same two vertices is rejected, not replaced.
  *    - Same input always gives the same route: vertices and roads are kept in
- *      insertion order, and when two routes cost the same, the one Dijkstra
- *      finds first is kept (see the tie rule in heapComesBefore).
- * =============================================================================
+ *      insertion order, and when two routes cost the same, the one Djikstra
+ *      finds first is kept with the tie rule
  */
 
-// =============================================================================
-// 1. RESULT HELPERS
-// =============================================================================
 
-/**
- * Every error this file can report. Compare against these, never against
- * raw strings:   if (r.errorCode === GraphErrorCode.UNREACHABLE) ...
- * Frozen, so the set cannot be changed by accident at run time.
- */
-const GraphErrorCode = Object.freeze({
+
+// Result & Error codes
+
+// Every error this file can report.
+const GraphErrorCode = {
   INVALID_ID: 'INVALID_ID',             // id is not a non-empty string without spaces
   DUPLICATE_VERTEX: 'DUPLICATE_VERTEX', // vertex id already exists
   UNKNOWN_VERTEX: 'UNKNOWN_VERTEX',     // vertex id does not exist
@@ -112,9 +64,9 @@ const GraphErrorCode = Object.freeze({
   MALFORMED_LINE: 'MALFORMED_LINE',     // (map loading) wrong number of fields on a line
   INVALID_INPUT: 'INVALID_INPUT',       // (map loading) the text itself is not a string
   FILE_ERROR: 'FILE_ERROR'              // (map loading) file missing / unreadable
-});
+};
 
-/** What every public function in this file returns. */
+// Error parsing is done using this class. if ok is true then data holds information, else error code and string have values
 class Result {
   ok;
   errorCode;
@@ -124,8 +76,8 @@ class Result {
   constructor(ok, errorCode, errorString, data) {
     this.ok = ok;                    // true or false
     this.errorCode = errorCode;      // a GraphErrorCode when ok is false, otherwise null
-    this.errorString = errorString;  // message when ok is false, otherwise null
-    this.data = data;                // payload when ok is true, otherwise null
+    this.errorString = errorString;  
+    this.data = data;                
   }
 }
 
@@ -137,23 +89,21 @@ function failure(code, message) {
   return new Result(false, code, message, null);
 }
 
-/** A valid id is a non-empty string containing no whitespace. */
+
+// Checking if string is valid 
 function isValidId(id) {
-  return typeof id === 'string' && id.length > 0 && !/\s/.test(id);
+  return typeof id === 'string' && id.length > 0 && !/\s/.test(id); // thank you computer graphics
 }
 
 /**
  * Turns a travel time into an integer, or explains why it cannot.
- * Accepts a number (2) or a numeric string ("2"), because values that come
- * from typed commands or a map file arrive as strings.
  * Returns a Result whose data is the integer.
  */
 function parseWeight(raw) {
   let value;
   if (typeof raw === 'number') {
     value = raw;
-    // XX might need to remove
-  } else if (typeof raw === 'string' && /^[+-]?\d+$/.test(raw.trim())) {
+  } else if (typeof raw === 'string' && raw.trim() !== '') {
     value = Number(raw.trim());
   } else {
     return failure(GraphErrorCode.INVALID_WEIGHT, 'Travel time must be an integer, got "' + raw + '"');
@@ -167,37 +117,33 @@ function parseWeight(raw) {
   return success(value);
 }
 
-// =============================================================================
-// 2. MIN-HEAP  (internal; used only by Dijkstra)
-// =============================================================================
-//
-// Dijkstra repeatedly needs "the unfinished vertex with the smallest known
-// distance". A binary min-heap gives that in O(log n) instead of scanning
-// every vertex each time.
-//
-// The heap is a complete binary tree stored in a plain array:
-//     parent of i   = floor((i - 1) / 2)
-//     children of i = 2i + 1 and 2i + 2
-//
-// NOTE: this is separate from the emergency-request heap (FR-3.2). That one
-// is a max-heap on urgency and belongs to another part of the project.
 
-/** One heap entry: "vertex number `vertex` is reachable with cost `dist`". */
+
+
+
+// Min-Heap for Dijkstra  
+
+
+/*
+parent of i   = floor((i - 1) / 2)
+children of i = 2i + 1 and 2i + 2 */
+
+
 class HeapEntry {
 
-  dist;
-  vertex;
+  dist; // cost from the vertex
+  vertex; // vertex index (position in graph.vertices)
 
 
   constructor(dist, vertex) {
-    this.dist = dist;      // cost from the start vertex
-    this.vertex = vertex;  // vertex index (position in graph.vertices)
+    this.dist = dist;      
+    this.vertex = vertex;  
   }
 }
 
-/** The heap itself: just the array of entries. */
+
 class MinHeap {
-  items;
+  items; // array of HeapEntries
 
 
   constructor() {
@@ -205,11 +151,8 @@ class MinHeap {
   }
 }
 
-/**
- * True when entry a must come out of the heap before entry b.
- * Smaller dist first; on equal dist, smaller vertex index first.
- * The second rule is what makes the output deterministic.
- */
+
+// compares them by distance, if equal then choose the first
 function heapComesBefore(a, b) {
   if (a.dist !== b.dist) return a.dist < b.dist;
   return a.vertex < b.vertex;
@@ -219,17 +162,19 @@ function heapIsEmpty(heap) {
   return heap.items.length === 0;
 }
 
-/** Swaps the entries at positions i and j. */
+
+// swaps entries i and j (indeces)
 function heapSwap(heap, i, j) {
   const tmp = heap.items[i];
   heap.items[i] = heap.items[j];
   heap.items[j] = tmp;
 }
 
-/** Adds an entry at the bottom, then lets it "bubble up" to its place. */
+
 function heapPush(heap, dist, vertex) {
   heap.items.push(new HeapEntry(dist, vertex));
   let i = heap.items.length - 1;
+  // Bubbling the new item to its proper place.
   while (i > 0) {
     const parent = Math.floor((i - 1) / 2);
     if (!heapComesBefore(heap.items[i], heap.items[parent])) break;
@@ -238,10 +183,8 @@ function heapPush(heap, dist, vertex) {
   }
 }
 
-/**
- * Removes and returns the smallest entry (the root), or null if empty.
- * The last entry is moved to the root and "sinks down" to its place.
- */
+
+// Removes and returns the smallest entry (the root), or null if empty.
 function heapPop(heap) {
   const items = heap.items;
   if (items.length === 0) return null;
@@ -250,6 +193,8 @@ function heapPop(heap) {
   const last = items.pop();
   if (items.length === 0) return top; // that was the only entry
 
+
+  // The last entry is moved to the root and sinks down to its place.
   items[0] = last;
   let i = 0;
   while (true) {
@@ -265,93 +210,85 @@ function heapPop(heap) {
   return top;
 }
 
-// =============================================================================
-// 3. GRAPH STRUCTS  (custom adjacency list)
-// =============================================================================
+
+// Graph Structs
+
 //
 // Storage layout:
 //
-//   graph.vertices   array of Vertex, in insertion order. A vertex's position
-//                    in this array is its "index", used internally because
-//                    numbers are faster and simpler than string ids.
+//   graph.vertices- array of Vertex, in insertion order. A vertex's position is its index.
+//   graph.indexById- dictionary [id,index] so finding a vertex by its id does not need a scan of the array.
 //
-//   graph.indexById  dictionary  id -> index, so finding a vertex by its id
-//                    does not need a scan of the array.
-//
-//   Each Vertex owns a singly linked list of EdgeNodes -- that linked list IS
-//   the adjacency list for that vertex:
+//   Each Vertex owns a singly linked list of EdgeNodes, that linked list is the adjacency list for that vertex:
 //
 //       vertices[0] "A":  head -> [to B, 2] -> [to C, 8] -> null
 //       vertices[1] "B":  head -> [to A, 2] -> [to C, 3] -> [to D, 7] -> null
 //
-//   A `tail` pointer is kept so new roads are appended in O(1) and the list
-//   stays in insertion order.
+//   A tail pointer is kept so new roads are appended in O(1).
 //
-//   Because roads are two-way, one road A-B is stored as two EdgeNodes:
-//   one in A's list pointing to B, and one in B's list pointing to A.
+//   Because roads are two-way, one road A-B is stored as two EdgeNodes: one in A's list pointing to B, and one in B's list pointing to A.
 
-/** One entry of an adjacency list: "there is a road to `to` costing `weight`". */
+// Entry of Adjacency list
 class EdgeNode {
   
-  to;
-  weight;
-  next;
+  to; // index of the vertex at the other end
+  weight; // travel time
+  next; // next EdgeNode in this vertex's list
 
 
   constructor(to, weight) {
-    this.to = to;          // index of the vertex at the other end
-    this.weight = weight;  // travel time, integer >= 0
-    this.next = null;      // next EdgeNode in this vertex's list
+    this.to = to;          
+    this.weight = weight;  
+    this.next = null;      
   }
 }
 
-/** One building / intersection, with its adjacency list. */
+
 class Vertex {
-  id;
-  head;
-  tail;
+  id;  // the name
+  head;  // head of the linked list of EdgeNodes
+  tail;  // tail of the linked list
 
 
   constructor(id) {
-    this.id = id;      // the name, e.g. "A"
-    this.head = null;  // first EdgeNode of the adjacency list
-    this.tail = null;  // last EdgeNode (for O(1) append)
+    this.id = id;      
+    this.head = null;  
+    this.tail = null;
   }
 }
 
-/** The whole map. */
+// The whole campus map
 class CampusGraph {
   vertices;
-  indexById;
+  indexById; // [index,id] pairs
   roadCount;
 
   constructor() {
-    this.vertices = [];                   // Vertex[]
-    this.indexById = Object.create(null); // id -> index; no prototype, so any id is a safe key
+    this.vertices = [];                   
+    this.indexById = Object.create(null); // okay so the reason for this is cuz null isnt an object but {} is an object WITH fields so there's an edge case where if the id is constructor, well constructor is also an object function so it gets screwed up. I hate javascript. Here: https://stackoverflow.com/questions/15518328/is-creating-js-object-with-object-createnull-the-same-as 
     this.roadCount = 0;
   }
 }
 
-// =============================================================================
-// 4. GRAPH FUNCTIONS  (build + inspect)
-// =============================================================================
 
-/** Internal: index of a vertex id, or -1 if there is no such vertex. */
+// Graph Funcs
+
+// index of a vertex id or -1 if doesnt exist
 function graphIndexOf(graph, id) {
   const index = graph.indexById[id];
   return index === undefined ? -1 : index;
 }
 
-/** True if a vertex with this id exists. */
+// if vertex exists true
 function graphHasVertex(graph, id) {
   return graphIndexOf(graph, id) !== -1;
 }
 
 /**
- * Adds a building / intersection.
- * Success: data = { id }
- * Fails:   INVALID_ID, DUPLICATE_VERTEX
- */
+  Adds a building
+  Success: data = { id }
+  Fails:   INVALID_ID, DUPLICATE_VERTEX
+*/
 function graphAddVertex(graph, id) {
   if (!isValidId(id)) {
     return failure(GraphErrorCode.INVALID_ID, 'Vertex id must be a non-empty string without spaces');
@@ -364,7 +301,7 @@ function graphAddVertex(graph, id) {
   return success({ id: id });
 }
 
-/** Internal: appends one EdgeNode to the end of a vertex's adjacency list. */
+// Appends an EdgeNode to the end of a vertex's adjacency list
 function graphAppendEdge(graph, fromIndex, toIndex, weight) {
   const vertex = graph.vertices[fromIndex];
   const node = new EdgeNode(toIndex, weight);
@@ -376,7 +313,7 @@ function graphAppendEdge(graph, fromIndex, toIndex, weight) {
   vertex.tail = node;
 }
 
-/** Internal: true if `fromIndex`'s adjacency list already points at `toIndex`. */
+// graph has edge
 function graphHasEdge(graph, fromIndex, toIndex) {
   for (let e = graph.vertices[fromIndex].head; e !== null; e = e.next) {
     if (e.to === toIndex) return true;
@@ -385,14 +322,10 @@ function graphHasEdge(graph, fromIndex, toIndex) {
 }
 
 /**
- * Adds a two-way road between a and b with the given travel time.
- * Endpoints that do not exist yet are created.
- * Everything is validated BEFORE anything is changed, so a rejected road
- * leaves the graph exactly as it was.
- *
- * Success: data = { from, to, time }
- * Fails:   INVALID_ID, SELF_LOOP, INVALID_WEIGHT, NEGATIVE_WEIGHT, DUPLICATE_ROAD
- */
+  Adds a two-way road between a and b with the given travel time. Endpoints that do not exist yet are created.
+  Success: data = { from, to, time }
+  Fails:   INVALID_ID, SELF_LOOP, INVALID_WEIGHT, NEGATIVE_WEIGHT, DUPLICATE_ROAD
+*/
 function graphAddRoad(graph, a, b, time) {
   if (!isValidId(a) || !isValidId(b)) {
     return failure(GraphErrorCode.INVALID_ID, 'Road endpoints must be non-empty strings without spaces');
@@ -401,7 +334,7 @@ function graphAddRoad(graph, a, b, time) {
     return failure(GraphErrorCode.SELF_LOOP, 'A road cannot connect "' + a + '" to itself');
   }
   const weight = parseWeight(time);
-  if (!weight.ok) return weight;
+  if (!weight.ok) return weight; // Fail
 
   let ai = graphIndexOf(graph, a);
   let bi = graphIndexOf(graph, b);
@@ -409,7 +342,7 @@ function graphAddRoad(graph, a, b, time) {
     return failure(GraphErrorCode.DUPLICATE_ROAD, 'A road between "' + a + '" and "' + b + '" already exists');
   }
 
-  // All checks passed -- now it is safe to modify the graph.
+  // Checks passed
   if (ai === -1) { graphAddVertex(graph, a); ai = graphIndexOf(graph, a); }
   if (bi === -1) { graphAddVertex(graph, b); bi = graphIndexOf(graph, b); }
   graphAppendEdge(graph, ai, bi, weight.data);
@@ -418,18 +351,13 @@ function graphAddRoad(graph, a, b, time) {
   return success({ from: a, to: b, time: weight.data });
 }
 
-/** All vertex ids, in the order they were added. */
-function graphGetVertices(graph) {
-  const ids = [];
-  for (let i = 0; i < graph.vertices.length; i++) ids.push(graph.vertices[i].id);
-  return ids;
-}
+
 
 /**
- * Roads leaving one vertex, in the order they were added.
- * Success: data = { id, neighbors: [ { id, time }, ... ] }
- * Fails:   UNKNOWN_VERTEX
- */
+  Roads leaving one vertex, in the order they were added.
+  Success: data = { id, neighbors: [ <id, time> ] }
+  Fails:   UNKNOWN_VERTEX
+*/
 function graphGetNeighbors(graph, id) {
   const index = graphIndexOf(graph, id);
   if (index === -1) {
@@ -467,32 +395,21 @@ function graphReset(graph) {
   graph.roadCount = 0;
 }
 
-// =============================================================================
-// 5. DIJKSTRA
-// =============================================================================
+// all vertex ids (public command)
+function graphGetVertices(graph) {
+  const ids = [];
+  for (let i = 0; i < graph.vertices.length; i++) ids.push(graph.vertices[i].id);
+  return ids;
+}
+
+
+
 
 /**
- * Cheapest route between two vertices.
- *
- * Success: data = { from, to, path: ['A','B','C','D'], cost: 7 }
- *          `path` includes both ends. If from === to: path [from], cost 0.
+ * Dijkstra
+ * Success: data = { from, to, path, cost }. `path` includes both ends. If from === to: path [from], cost 0.
  * Fails:   UNKNOWN_VERTEX  a given id is not on the map
  *          UNREACHABLE     both exist, but no route connects them
- *
- * How it works:
- *   dist[v]  cheapest cost found SO FAR from the start to v (Infinity = none)
- *   prev[v]  the vertex we came from on that cheapest route (-1 = none)
- *   done[v]  true once dist[v] is final and can never get better
- *
- *   Start with dist[start] = 0. Then repeat: take the not-done vertex with
- *   the smallest dist, mark it done, and "relax" each road leaving it --
- *   i.e. check whether going through this vertex gives its neighbour a
- *   cheaper route than the one it already has.
- *
- *   This is only correct because no weight is negative: once a vertex is
- *   the closest one left, no later detour can make it cheaper. That is why
- *   graphAddRoad rejects negative weights.
- *
  * Cost: O((V + E) log V) with the heap.
  */
 function graphShortestRoute(graph, from, to) {
@@ -517,19 +434,14 @@ function graphShortestRoute(graph, from, to) {
   while (!heapIsEmpty(heap)) {
     const u = heapPop(heap).vertex;
 
-    // The heap has no "decrease key", so when a vertex gets a better
-    // distance we just push it again. Older, worse copies are still in the
-    // heap; they show up here after the vertex is already done -- skip them.
     if (done[u]) continue;
     done[u] = true;
 
     // The goal's distance is final the moment it is taken out. Stop early.
     if (u === goal) break;
 
-    // Relax every road leaving u.
     for (let e = graph.vertices[u].head; e !== null; e = e.next) {
       const candidate = dist[u] + e.weight;
-      // Strictly smaller only: on an equal-cost tie the earlier route stays.
       if (candidate < dist[e.to]) {
         dist[e.to] = candidate;
         prev[e.to] = u;
@@ -542,54 +454,48 @@ function graphShortestRoute(graph, from, to) {
     return failure(GraphErrorCode.UNREACHABLE, 'unreachable: no route from "' + from + '" to "' + to + '"');
   }
 
-  // Walk the prev[] links backwards from the goal to the start, then flip.
+  
   const path = [];
-  for (let v = goal; v !== -1; v = prev[v]) path.push(graph.vertices[v].id);
+  for (let v = goal; v !== -1; v = prev[v]){ 
+    path.push(graph.vertices[v].id);
+
+  }
+  // cuz the first element is the to
   path.reverse();
 
   return success({ from: from, to: to, path: path, cost: dist[goal] });
 }
 
-/**
- * The route as one printable line -- handy for a ROUTE command.
- *   A -> B -> C -> D (cost 7)
- *   unreachable: no route from "A" to "Z"
- *   Unknown vertex "Q"
- */
+
+
+// Print the route
 function graphFormatRoute(graph, from, to) {
   const route = graphShortestRoute(graph, from, to);
   if (!route.ok) return route.errorString;
   return route.data.path.join(' -> ') + ' (cost ' + route.data.cost + ')';
 }
 
-// =============================================================================
-// 6. MAP LOADING
-// =============================================================================
+
+// Map Loading
 
 /**
- * Builds the map from text. One instruction per line:
- *
+ * Syntax:
  *     # anything after a hash is a comment
  *     VERTEX <id>
  *     ROAD <a> <b> <travelTime>
  *
  * Keywords are not case-sensitive; ids are. Blank lines are ignored.
  *
- * A bad line never stops the load and never crashes: it is recorded in
- * `errors` and the remaining lines are still processed.
+ * A bad line gets recorded in errors and doesnt stop the entire thing
  *
- * Lines starting with any OTHER keyword (for example VEHICLE) are not
- * treated as errors. They are handed back untouched in `skipped`, so one
- * input file can also carry lines that belong to other parts of the
- * project. Whoever calls this decides what to do with them.
+ * Lines starting with any other keyword (e.g. VEHICLE) are treated as skipped, means that it's not the job of the Graph to parse them
  *
- * Fails (ok false) only when the load could not start: INVALID_INPUT.
- * Otherwise ok is true -- EVEN IF some lines were bad -- and data is:
+ * Fails: when the load could not start: INVALID_INPUT.
+ * Otherwise data is:
  *   { verticesAdded,       vertices created by VERTEX lines
  *     roadsAdded,          roads created by ROAD lines
- *     errors:  [ { line, text, errorCode, errorString } ],
- *     skipped: [ { line, text } ] }
- * So check data.errors.length to know whether every line was accepted.
+ *     errors:  [ <line, text, errorCode, errorString> ],
+ *     skipped: [ <line, text > ] }
  */
 function graphLoadMapFromText(graph, text) {
   if (typeof text !== 'string') {
@@ -600,14 +506,14 @@ function graphLoadMapFromText(graph, text) {
   let roadsAdded = 0;
   const errors = [];
   const skipped = [];
-  const lines = text.split(/\r?\n/);
+  const lines = text.split(/\r?\n/); // thank you computer graphics x2
 
   for (let i = 0; i < lines.length; i++) {
     const lineNumber = i + 1;
     const line = lines[i].split('#')[0].trim(); // drop the comment part
     if (line === '') continue;
 
-    const fields = line.split(/\s+/);
+    const fields = line.split(/\s+/); // thank you computer graphics x3
     const keyword = fields[0].toUpperCase();
     let result;
 
@@ -648,11 +554,8 @@ function graphLoadMapFromText(graph, text) {
   });
 }
 
-/**
- * Builds the map from a file. Reads the file, then does exactly what
- * graphLoadMapFromText does and returns the same shape.
- * A missing / unreadable file fails with FILE_ERROR.
- */
+
+//Builds the map from a file. 
 function graphLoadMapFromFile(graph, filePath) {
   let text;
   try {
@@ -663,15 +566,13 @@ function graphLoadMapFromFile(graph, filePath) {
   return graphLoadMapFromText(graph, text);
 }
 
-// =============================================================================
-// 7. GLOBALS  (what the rest of the project can call)
-// =============================================================================
-//
-// In Node, things declared in a file are private to that file. Listing a name
-// here is what makes it visible to every other file after
-// `require('./Graph.js')`. Anything NOT listed stays internal.
 
-/** The one campus map shared by the whole system. */
+
+/**  Globals
+ In Node things declared in a file are private unless listed here, which makes it visible to every other file after `require('./Graph.js')`. 
+*/
+
+// campus map
 const campusMap = new CampusGraph();
 
 const publicNames = {
@@ -692,24 +593,20 @@ const publicNames = {
   graphReset
 };
 
-Object.assign(globalThis, publicNames);
 
-// Also exported, for anyone who prefers
-//     const { campusMap, graphShortestRoute } = require('./Graph.js');
+// making publicNames global
+Object.assign(globalThis, publicNames);
 module.exports = publicNames;
 
-// =============================================================================
-// 8. STANDALONE RUNNER
-// =============================================================================
-//
-// Lets Part A be shown on its own, without the rest of the system:
-//
-//     node src/Graph.js data/sample-map.txt A D
-//     -> A -> B -> C -> D (cost 7)
-//
-// Only runs when this file is started directly, never when it is loaded by
-// another file.
 
+
+/** Standalone Runner
+
+  Only runs when this file is started directly
+  Ex:
+     node src/Graph.js data/sample-map.txt A D
+     -> A -> B -> C -> D (cost 7)
+ */
 function runStandalone(args) {
   if (args.length !== 3) {
     console.log('Usage: node src/Graph.js <mapFile> <from> <to>');
