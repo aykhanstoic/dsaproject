@@ -1,0 +1,10 @@
+# Campus map from the reference scenario (Section 4 of the project brief).
+# Format:  ROAD <a> <b> <travelTime>     VERTEX <id>
+ROAD A B 2
+ROAD B C 3
+ROAD A C 8
+ROAD C D 2
+ROAD B D 7
+
+# A building with no roads yet -- every route to it is "unreachable".
+VERTEX E
