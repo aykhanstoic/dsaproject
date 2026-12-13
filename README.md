@@ -1,30 +1,30 @@
 # Campus Logistics and Emergency Dispatch Engine
 
-**CSCI 2304 — Data Structures & Algorithms — Fall 2026**
-Group Project (Version 1)
+**CSCI 2304, Data Structures & Algorithms, Fall 2026**
+Group project (Version 1)
 
-A deterministic, command-driven simulation that dispatches campus service vehicles to routine delivery requests and emergencies, built on custom data structures and Dijkstra's shortest-path algorithm.
+This is our campus dispatch simulator. You type commands, and it sends service vehicles to deliveries and emergencies. We built the data structures ourselves and use Dijkstra's algorithm to find the shortest routes. Same input always gives the same output.
 
 ---
 
-## Team
+## Who did what
 
-| Name | Student ID | Contribution |
+| Name | Student ID | What they did |
 |---|---|---|
-| Turan Sadigli | 17745 | Dispatcher, CLI / command parser, state transitions, end-to-end tests, README |
-| Ayxan Nazaraliyev | 22771 | Package BST (`PackageTree.js`), vehicle roster (`VehicleList.js`), numbered audit log (`AuditLog.js`), and bonus B-1 (AVL tree) |
-| Araz Nabizada | 23818 | Graph of roads and buildings, campus map, adjacency list, Dijkstra shortest path: `Graph.js`, `GraphTest.js` |
-| Altay Ibra | 23256 | FIFO queue for routine requests, binary heap for emergency requests (ordered by urgency and arrival), removal by ID for cancellation, handling of empty queues, ties and duplicate IDs: `RoutineQueue.js`, `EmergencyQueue.js`, `QueuesTest.js` |
+| Turan Sadigli | 17745 | Dispatcher, command parser, state changes, end-to-end tests, README |
+| Ayxan Nazaraliyev | 22771 | Package BST (`PackageTree.js`), vehicle list (`VehicleList.js`), audit log (`AuditLog.js`) and the AVL tree bonus |
+| Araz Nabizada | 23818 | The graph of roads and buildings, campus map and Dijkstra: `Graph.js`, `GraphTest.js` |
+| Altay Ibra | 23256 | Routine queue and emergency heap, cancelling by ID, empty queues, ties and duplicate IDs: `RoutineQueue.js`, `EmergencyQueue.js`, `QueuesTest.js` |
 
 ---
 
-## Language and Version
+## What you need
 
-- **Language:** JavaScript (ES2020+)
-- **Runtime:** Node.js **v18 or newer** (tested on v20 and v25)
-- **Dependencies:** none. Everything uses Node built-ins (`readline`, `fs`, `assert`)
+- JavaScript (ES2020+)
+- Node.js **v18 or newer** (we tested on v20 and v25)
+- Nothing to install. We only use built-in Node stuff (`readline`, `fs`, `assert`)
 
-Check your version:
+To check your version:
 
 ```bash
 node --version
@@ -32,25 +32,25 @@ node --version
 
 ---
 
-## Build and Run
+## How to run it
 
-There is no build step. Clone the repository and run everything from the project root (the folder containing `src/`, `tests/`, `data/`).
+No build step. Clone the repo and run everything from the main folder (the one with `src/`, `tests/` and `data/`).
 
-### Interactive mode
+**Type commands yourself:**
 
 ```bash
 node src/index.js
 ```
 
-Type commands one per line. Type `EXIT` (or press `Ctrl+C`) to quit.
+One command per line. Type `EXIT` or press `Ctrl+C` to quit.
 
-### Batch mode (feed a file)
+**Or feed it a file:**
 
 ```bash
 node src/index.js < data/sample-input.txt
 ```
 
-### Run a single standalone component
+**Just want to try the pathfinding?**
 
 ```bash
 node src/Graph.js data/sample-map.txt A D
@@ -59,36 +59,36 @@ node src/Graph.js data/sample-map.txt A D
 
 ---
 
-## Command Syntax
+## Commands
 
-One command per line. Blank lines and `#` comments are ignored. Command names are case-insensitive; IDs are case-sensitive.
+Blank lines and lines starting with `#` are skipped. Command names aren't case-sensitive, but IDs are.
 
-| Command | Syntax | Description |
+| What it does | How to type it | Notes |
 |---|---|---|
-| Add road | `ROAD <a> <b> <time>` or `ADD_ROAD <a> <b> <time>` | Two-way road with integer travel time ≥ 0. Creates endpoints if missing. |
-| Add isolated vertex | `VERTEX <id>` | Adds a building/intersection with no roads. |
-| Add vehicle | `ADD_VEHICLE <id> <vertex> <caps>` | `caps` is a comma-separated list from `routine`, `emergency` (e.g. `routine,emergency`). |
-| Add package | `ADD_PACKAGE <id> <destination>` | Registers a package waiting at the given destination. |
-| Add routine request | `ADD_ROUTINE <id> <packageId>` | FIFO routine request referring to an existing package. |
-| Add emergency request | `ADD_EMERGENCY <id> <destination> <urgency>` | `urgency` is an integer 1 (lowest) to 5 (highest). |
-| Dispatch | `DISPATCH` | Assigns one pending request to one eligible available vehicle, or reports that none is possible. |
-| Complete | `COMPLETE <requestId>` | Finishes an assigned request, frees the vehicle, moves it to the destination. |
-| Cancel | `CANCEL <requestId>` | Cancels a pending request only. |
-| Show audit log | `LOG` | Prints the full chronological audit log with event numbers. |
-| Exit | `EXIT` | Stops the program. |
+| Add a road | `ROAD <a> <b> <time>` or `ADD_ROAD <a> <b> <time>` | Goes both ways. Time is a whole number, 0 or more. Missing endpoints get created. |
+| Add a lonely building | `VERTEX <id>` | A building or intersection with no roads. |
+| Add a vehicle | `ADD_VEHICLE <id> <vertex> <caps>` | `caps` is `routine`, `emergency` or both, separated by a comma. |
+| Add a package | `ADD_PACKAGE <id> <destination>` | A package waiting at that destination. |
+| Add a routine request | `ADD_ROUTINE <id> <packageId>` | The package has to exist already. First come, first served. |
+| Add an emergency | `ADD_EMERGENCY <id> <destination> <urgency>` | Urgency goes from 1 (lowest) to 5 (highest). |
+| Dispatch | `DISPATCH` | Gives one waiting request to one free vehicle, or says it can't. |
+| Complete | `COMPLETE <requestId>` | Finishes the job. The vehicle is free again and now at the destination. |
+| Cancel | `CANCEL <requestId>` | Only works on requests that are still waiting. |
+| Show the log | `LOG` | Prints everything that happened, numbered. |
+| Quit | `EXIT` | Stops the program. |
 
-### Selection rules implemented by `DISPATCH`
+### How `DISPATCH` decides
 
-1. Try emergency requests first: urgency descending, then arrival order ascending.
-2. Otherwise try routine requests in strict FIFO order.
-3. A request is serviceable only if an available vehicle with the matching capability can reach its destination.
-4. Unserviceable requests are skipped without changing their pending order.
-5. For the chosen request, pick the vehicle with the shortest route cost; break ties by vehicle ID.
-6. If nothing can be assigned, print `No assignment possible.` and change no state.
+1. Emergencies go first. Higher urgency wins, and if it's a tie, whoever came first.
+2. If no emergency can be served, it takes routine requests in the order they arrived.
+3. A request only works if a free vehicle of the right type can actually get there.
+4. Requests that can't be served are skipped and keep their place in line.
+5. The closest vehicle gets the job. If two are equally close, the vehicle ID decides.
+6. If nothing works, it prints `No assignment possible.` and changes nothing.
 
 ---
 
-## Example Run
+## Example
 
 `data/sample-input.txt`:
 
@@ -110,7 +110,7 @@ LOG
 EXIT
 ```
 
-Output:
+What you get:
 
 ```text
 Campus Logistics and Emergency Dispatch Engine
@@ -134,41 +134,41 @@ This matches Section 4 of the project brief exactly.
 
 ---
 
-## Project Structure
+## What's in the folder
 
 ```text
 dsaproject-main/
 ├── README.md
 ├── data/
-│   ├── sample-input.txt        # end-to-end scenario (map + commands)
-│   └── sample-map.txt          # map-only file (used by GraphTest)
+│   ├── sample-input.txt        # full example (map + commands)
+│   └── sample-map.txt          # just the map (used by GraphTest)
 ├── src/
-│   ├── index.js                # entry point -> CLI
-│   ├── CLI.js                  # command parser (Part D)
-│   ├── Dispatcher.js           # selection + state transitions (Part D)
+│   ├── index.js                # starts the CLI
+│   ├── CLI.js                  # reads commands (Part D)
+│   ├── Dispatcher.js           # picks requests, updates states (Part D)
 │   ├── Graph.js                # adjacency list + Dijkstra
-│   ├── PackageTree.js          # custom BST for packages (FR-2.1)
-│   ├── AvlPackageTree.js       # AVL variant (bonus B-1)
-│   ├── VehicleList.js          # custom doubly linked list (FR-2.2)
-│   ├── RoutineQueue.js         # custom FIFO queue (FR-3.1)
-│   ├── EmergencyQueue.js       # custom binary heap (FR-3.2)
-│   └── AuditLog.js             # custom doubly linked list (FR-5.1)
+│   ├── PackageTree.js          # our BST for packages (FR-2.1)
+│   ├── AvlPackageTree.js       # AVL version (bonus B-1)
+│   ├── VehicleList.js          # our doubly linked list (FR-2.2)
+│   ├── RoutineQueue.js         # our FIFO queue (FR-3.1)
+│   ├── EmergencyQueue.js       # our binary heap (FR-3.2)
+│   └── AuditLog.js             # another doubly linked list (FR-5.1)
 └── tests/
-    ├── GraphTest.js            # Graph + Dijkstra
-    ├── LookupLogTest.js        # PackageTree, VehicleList, AuditLog
-    ├── QueuesTest.js           # RoutineQueue, EmergencyQueue
+    ├── GraphTest.js            # graph + Dijkstra
+    ├── LookupLogTest.js        # package tree, vehicle list, audit log
+    ├── QueuesTest.js           # both queues
     ├── AvlTest.js              # AVL rotations + balance
-    ├── AvlDemo.js              # step-by-step AVL rotation demonstration
-    └── DispatcherTest.js       # end-to-end dispatch behaviour (FR-5.2)
+    ├── AvlDemo.js              # shows the rotations step by step
+    └── DispatcherTest.js       # full dispatch behaviour (FR-5.2)
 ```
 
 ---
 
 ## Tests
 
-Every test uses Node's built-in `assert` (no installation required). Each prints PASS/FAIL per case and exits with code 1 on failure.
+We just use Node's `assert`, so there's nothing to install. Each test prints PASS or FAIL, and the script exits with code 1 if something fails.
 
-Run individually from the project root:
+One at a time:
 
 ```bash
 node tests/GraphTest.js
@@ -178,53 +178,51 @@ node tests/AvlTest.js
 node tests/DispatcherTest.js
 ```
 
-Run everything at once:
+All at once:
 
 ```bash
 for f in tests/*.js; do echo "== $f =="; node "$f" || exit 1; done
 ```
 
-The grader should see `0 failed` at the bottom of each test file.
+You should see `0 failed` at the bottom of each test file.
 
-### What the tests cover (per FR-5.2)
+**What we test (FR-5.2):**
 
-- **Core structures:** BST insert/find/delete (leaf, one-child, two-child), AVL rotations, linked-list insert/remove, FIFO order, heap priority + tie-break, append-only audit log
-- **Dispatch ordering and ties:** emergency urgency descending + arrival ascending; minimum vehicle cost + ID tie-break
-- **Unreachable destinations:** isolated vertex, split network
-- **Empty operations:** empty queue / heap / tree / map
-- **Duplicate IDs:** package, vehicle, request
-- **Illegal state transitions:** `COMPLETE` on pending, `CANCEL` on assigned, `DISPATCH` on already-assigned
+- BST insert, find and delete (leaf, one child, two children), AVL rotations, linked list insert and remove, queue order, heap priority and ties, and that the audit log only gets added to
+- Dispatch order and ties (urgency, then arrival; closest vehicle, then ID)
+- Places you can't reach (a lonely building or a split map)
+- Doing things on an empty queue, heap, tree or map
+- Duplicate package, vehicle and request IDs
+- Moves that aren't allowed, like completing a waiting request, cancelling an assigned one or dispatching one twice
 
 ---
 
-## Claimed Bonus Extensions
+## Bonus: AVL tree (B-1, up to +10)
 
-At most two extensions may be submitted (see Section 5 of the brief). This submission claims one.
+We're only claiming this one bonus (not B-2, B-3 or B-4).
 
-### B-1: AVL package index (up to +10)
+`src/AvlPackageTree.js` keeps the package tree balanced after every insert and delete. It handles all four rotation cases and records them in `tree.rotations`.
 
-`src/AvlPackageTree.js` keeps the package search tree balanced after every insert and delete. All four rotation cases are implemented and recorded in `tree.rotations`.
-
-| Required by the brief | Where it is satisfied |
+| What the brief asks for | Where to find it |
 |---|---|
 | Balanced after insert | `src/AvlPackageTree.js` → `insert` → `rebalance` |
 | Balanced after delete | `src/AvlPackageTree.js` → `delete` → `rebalance` |
-| Demonstrate rotations | `tests/AvlDemo.js` (prints every rotation step by step) |
-| Automated checks | `tests/AvlTest.js` (right / left / left-right / right-left on insert and delete, plus 1000 sorted inserts) |
+| Show the rotations | `tests/AvlDemo.js` |
+| Automated checks | `tests/AvlTest.js` (all four cases on insert and delete, plus 1000 sorted inserts) |
 
-Demonstration command:
+See the rotations happen:
 
 ```bash
 node tests/AvlDemo.js
 ```
 
-Automated test command:
+Run the AVL tests:
 
 ```bash
 node tests/AvlTest.js
 ```
 
-**Integration:** `src/Dispatcher.js` is set to use the AVL tree as the package index. To use the plain BST instead, change line 1 of `src/Dispatcher.js`:
+The dispatcher uses the AVL tree by default. If you want the plain BST instead, change line 1 of `src/Dispatcher.js`:
 
 ```javascript
 // AVL (default, claims B-1)
@@ -234,30 +232,28 @@ const PackageTree = require('./AvlPackageTree');
 // const PackageTree = require('./PackageTree');
 ```
 
-The plain `PackageTree.js` remains in the submission because FR-2.1 requires a plain BST to exist and be demonstrated. The AVL tree is the bonus enhancement layered on top of the same rules.
-
-No other bonus extension (B-2, B-3, B-4) is claimed.
+We kept `PackageTree.js` because FR-2.1 asks for a plain BST. The AVL tree is the extra on top, with the same rules.
 
 ---
 
-## Known Rules and Assumptions
+## Things we assumed
 
-- Roads are undirected and weights are integers ≥ 0. Negative weights are rejected.
-- IDs are non-empty strings without whitespace. Duplicate IDs are rejected, not replaced.
-- `ADD_ROAD` creates any missing endpoints; `VERTEX` is only needed for isolated buildings.
-- A request is completed only from the *assigned* state and cancelled only from *pending*.
-- A package referenced by a pending or assigned request cannot be deleted from the BST.
-- The map does not change after initialization (dynamic road closures are not claimed).
-- All output is deterministic: same input → same output, and audit event numbers increase by exactly 1.
+- Roads go both ways and travel times are whole numbers, 0 or more. Negative times are rejected.
+- IDs can't be empty or have spaces. Duplicates are rejected, not replaced.
+- `ADD_ROAD` creates missing endpoints, so you only need `VERTEX` for buildings with no roads.
+- You can only complete an assigned request and only cancel a waiting one.
+- You can't delete a package while a waiting or assigned request is using it.
+- The map doesn't change after setup (we didn't do the road closures bonus).
+- Output is always the same for the same input, and log numbers go up by exactly 1.
 
 ---
 
-## External Code and Citations
+## Sources
 
-- No external libraries, package managers, or generated code are used.
-- JavaScript `Object.create(null)` is used for the vertex lookup table to avoid inherited keys (see [MDN: Object.create](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/create)).
-- Dijkstra's algorithm follows the standard CLRS formulation, implemented with a custom binary min-heap.
+- No external libraries, package managers or generated code.
+- We use `Object.create(null)` for the vertex lookup table to avoid inherited keys ([MDN: Object.create](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/create)).
+- Dijkstra follows the standard CLRS version, with our own binary min-heap.
 
-## Academic Honesty
+## Academic honesty
 
-All source files, tests, and this README were written by the team members named above. External ideas are cited in the section above. The team is prepared to run and explain any part of this project during the oral verification.
+The team members listed above wrote all the source files, tests and this README. Outside ideas are listed under Sources. We're ready to run and explain any part of the project in the oral check.
